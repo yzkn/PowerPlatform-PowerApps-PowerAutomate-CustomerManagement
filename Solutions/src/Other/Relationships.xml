@@ -1,0 +1,24 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<EntityRelationships xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <EntityRelationship Name="business_unit_ya_company" />
+  <EntityRelationship Name="business_unit_ya_customer" />
+  <EntityRelationship Name="business_unit_ya_department" />
+  <EntityRelationship Name="lk_ya_company_createdby" />
+  <EntityRelationship Name="lk_ya_company_modifiedby" />
+  <EntityRelationship Name="lk_ya_customer_createdby" />
+  <EntityRelationship Name="lk_ya_customer_modifiedby" />
+  <EntityRelationship Name="lk_ya_department_createdby" />
+  <EntityRelationship Name="lk_ya_department_modifiedby" />
+  <EntityRelationship Name="owner_ya_company" />
+  <EntityRelationship Name="owner_ya_customer" />
+  <EntityRelationship Name="owner_ya_department" />
+  <EntityRelationship Name="team_ya_company" />
+  <EntityRelationship Name="team_ya_customer" />
+  <EntityRelationship Name="team_ya_department" />
+  <EntityRelationship Name="user_ya_company" />
+  <EntityRelationship Name="user_ya_customer" />
+  <EntityRelationship Name="user_ya_department" />
+  <EntityRelationship Name="ya_Customer_Personnel_SystemUser" />
+  <EntityRelationship Name="ya_Department_ya_Company_ya_Company" />
+  <EntityRelationship Name="ya_Department_ya_Department_ya_Customer" />
+</EntityRelationships>

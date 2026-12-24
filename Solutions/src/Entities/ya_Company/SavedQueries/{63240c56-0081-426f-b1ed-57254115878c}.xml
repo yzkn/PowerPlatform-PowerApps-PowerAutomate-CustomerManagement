@@ -1,0 +1,45 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<savedqueries xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <savedquery>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>0</CanBeDeleted>
+    <isquickfindquery>0</isquickfindquery>
+    <isprivate>0</isprivate>
+    <isdefault>1</isdefault>
+    <savedqueryid>{63240c56-0081-426f-b1ed-57254115878c}</savedqueryid>
+    <layoutxml>
+      <grid name="resultset" jump="ya_code" select="1" icon="1" preview="1">
+        <row name="result" id="ya_companyid">
+          <cell name="ya_code" width="89" />
+          <cell name="ya_name" width="100" />
+          <cell name="ya_phone" width="100" />
+          <cell name="ya_postalcode" width="100" />
+          <cell name="ya_address" width="100" />
+          <cell name="ya_url" width="100" />
+        </row>
+      </grid>
+    </layoutxml>
+    <querytype>0</querytype>
+    <fetchxml>
+      <fetch version="1.0" mapping="logical">
+        <entity name="ya_company">
+          <attribute name="ya_companyid" />
+          <attribute name="ya_code" />
+          <order attribute="ya_code" descending="false" />
+          <filter type="and">
+            <condition attribute="statecode" operator="eq" value="0" />
+          </filter>
+          <attribute name="ya_name" />
+          <attribute name="ya_phone" />
+          <attribute name="ya_postalcode" />
+          <attribute name="ya_address" />
+          <attribute name="ya_url" />
+        </entity>
+      </fetch>
+    </fetchxml>
+    <IntroducedVersion>1.0</IntroducedVersion>
+    <LocalizedNames>
+      <LocalizedName description="アクティブなCompanies" languagecode="1041" />
+    </LocalizedNames>
+  </savedquery>
+</savedqueries>
