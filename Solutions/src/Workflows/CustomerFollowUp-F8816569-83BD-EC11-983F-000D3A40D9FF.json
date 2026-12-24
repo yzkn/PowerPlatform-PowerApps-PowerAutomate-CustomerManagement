@@ -1,0 +1,209 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ya_shareddataverse_kokubo"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "ya_sharedoffice365_kokubo"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "Kokubo 管理者のメール (ya_kokubo_adminmail)": {
+          "defaultValue": "なし",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ya_kokubo_adminmail",
+            "description": "フローが失敗したときの通知の宛先。担当者にも所有者にも送れない顧客の通知にも使う。「なし」にすると通知しない"
+          }
+        },
+        "Kokubo 通知までの日数 (ya_kokubo_followupdays)": {
+          "defaultValue": "7",
+          "type": "String",
+          "metadata": {
+            "schemaName": "ya_kokubo_followupdays",
+            "description": "顧客を登録してから、担当者に通知するまでの日数"
+          }
+        }
+      },
+      "triggers": {
+        "毎日 10 時": {
+          "type": "Recurrence",
+          "recurrence": {
+            "frequency": "Day",
+            "interval": 1,
+            "schedule": {
+              "hours": [
+                "10"
+              ],
+              "minutes": [
+                "0"
+              ]
+            },
+            "timeZone": "Tokyo Standard Time"
+          }
+        }
+      },
+      "actions": {
+        "顧客の登録後の通知の処理": {
+          "runAfter": {},
+          "type": "Scope",
+          "actions": {
+            "対象の登録日": {
+              "runAfter": {},
+              "type": "Compose",
+              "inputs": "@addDays(convertFromUtc(utcNow(), 'Tokyo Standard Time'), mul(int(parameters('Kokubo 通知までの日数 (ya_kokubo_followupdays)')), -1), 'yyyy-MM-dd')"
+            },
+            "対象の顧客": {
+              "runAfter": {
+                "対象の登録日": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "ya_customers",
+                  "$select": "ya_customerid,ya_code,ya_name,ya_namekana",
+                  "$filter": "statecode eq 0 and createdon ge @{convertToUtc(concat(outputs('対象の登録日'), 'T00:00:00'), 'Tokyo Standard Time', 'yyyy-MM-ddTHH:mm:ssZ')} and createdon lt @{convertToUtc(concat(addDays(outputs('対象の登録日'), 1, 'yyyy-MM-dd'), 'T00:00:00'), 'Tokyo Standard Time', 'yyyy-MM-ddTHH:mm:ssZ')}",
+                  "$orderby": "ya_code asc",
+                  "$expand": "ya_Personnel($select=internalemailaddress,isdisabled),owninguser($select=internalemailaddress,isdisabled)"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runtimeConfiguration": {
+                "paginationPolicy": {
+                  "minimumItemCount": 5000
+                }
+              }
+            },
+            "顧客ごとに": {
+              "runAfter": {
+                "対象の顧客": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Foreach",
+              "foreach": "@outputs('対象の顧客')?['body/value']",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "actions": {
+                "担当者に知らせる": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_office365",
+                      "operationId": "SendEmailV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                    },
+                    "parameters": {
+                      "emailMessage/To": "@if(and(not(empty(items('顧客ごとに')?['ya_Personnel']?['internalemailaddress'])), not(equals(items('顧客ごとに')?['ya_Personnel']?['isdisabled'], true))), items('顧客ごとに')?['ya_Personnel']?['internalemailaddress'], if(and(not(empty(items('顧客ごとに')?['owninguser']?['internalemailaddress'])), not(equals(items('顧客ごとに')?['owninguser']?['isdisabled'], true))), items('顧客ごとに')?['owninguser']?['internalemailaddress'], if(contains(parameters('Kokubo 管理者のメール (ya_kokubo_adminmail)'), '@'), parameters('Kokubo 管理者のメール (ya_kokubo_adminmail)'), '')))",
+                      "emailMessage/Subject": "[顧客管理] 登録から @{int(parameters('Kokubo 通知までの日数 (ya_kokubo_followupdays)'))} 日が経過したお客様です (@{items('顧客ごとに')?['ya_code']})",
+                      "emailMessage/Body": "<p>登録から @{int(parameters('Kokubo 通知までの日数 (ya_kokubo_followupdays)'))} 日が経過したお客様です。</p><p>#@{replace(replace(replace(coalesce(items('顧客ごとに')?['ya_code'], ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')}<br>@{replace(replace(replace(coalesce(items('顧客ごとに')?['ya_name'], ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')} (@{replace(replace(replace(coalesce(items('顧客ごとに')?['ya_namekana'], ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')}) 様</p><p><a href=\"https://@{uriHost(items('顧客ごとに')?['@odata.id'])}/main.aspx?pagetype=entityrecord&etn=ya_customer&id=@{items('顧客ごとに')?['ya_customerid']}\">顧客を開く</a></p>"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "description": "担当者、所有者、管理者の順に宛先を決める。宛先が無いと失敗し、フローが失敗で終わる"
+                }
+              }
+            }
+          }
+        },
+        "失敗したときの処理": {
+          "runAfter": {
+            "顧客の登録後の通知の処理": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "Scope",
+          "actions": {
+            "管理者のメールがあるとき": {
+              "runAfter": {},
+              "type": "If",
+              "expression": {
+                "contains": [
+                  "@parameters('Kokubo 管理者のメール (ya_kokubo_adminmail)')",
+                  "@@"
+                ]
+              },
+              "actions": {
+                "管理者に通知する": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_office365",
+                      "operationId": "SendEmailV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                    },
+                    "parameters": {
+                      "emailMessage/To": "@parameters('Kokubo 管理者のメール (ya_kokubo_adminmail)')",
+                      "emailMessage/Subject": "[Kokubo] 顧客の登録後の通知に失敗しました",
+                      "emailMessage/Body": "<p>フロー「顧客の登録後の通知」の実行に失敗しました。</p><p><a href=\"https://make.powerautomate.com/environments/@{workflow()?['tags']?['environmentName']}/flows/@{workflow()?['name']}/runs/@{workflow()?['run']?['name']}\">実行の詳細</a></p>"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              }
+            },
+            "失敗で終了する": {
+              "runAfter": {
+                "管理者のメールがあるとき": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut",
+                  "Skipped"
+                ]
+              },
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "message": "顧客の登録後の通知に失敗しました"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}
